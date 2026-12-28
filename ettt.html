@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>eFootball League</title>
+<style>
+body{font-family:Arial;background:#0f172a;color:#fff;padding:15px}
+.box{background:#1e293b;padding:15px;border-radius:12px;margin-bottom:15px}
+input,select,button{padding:10px;border-radius:8px;border:none;margin:4px;font-size:16px}
+button{background:#38bdf8;font-weight:bold}
+table{width:100%;border-collapse:collapse}
+th,td{padding:8px;text-align:center;border-bottom:1px solid #334155}
+th{background:#38bdf8;color:#000}
+</style>
+</head>
+<body>
+<h1>eFootball League</h1>
+<div class="box">
+<h3>Add Team</h3>
+<input id="team" placeholder="Team name">
+<button onclick="addTeam()">Add</button>
+<div id="list"></div>
+</div>
+<div class="box">
+<h3>Add Result</h3>
+<select id="a"></select>
+<input id="sa" type="number" value="0" style="width:50px">
+VS
+<input id="sb" type="number" value="0" style="width:50px">
+<select id="b"></select>
+<button onclick="addMatch()">Add Result</button>
+</div>
+<div class="box">
+<h3>Table</h3>
+<table>
+<tr><th>Pos</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th>Pts</th></tr>
+<tbody id="body"></tbody>
+</table>
+<button onclick="if(confirm('Reset?')){localStorage.clear();location.reload()}">Reset</button>
+</div>
+<div class="box"><h3>Results</h3><div id="res"></div></div>
+<script>
+let T=JSON.parse(localStorage.getItem('T')||'[]');
+let M=JSON.parse(localStorage.getItem('M')||'[]');
+function save(){localStorage.setItem('T',JSON.stringify(T));localStorage.setItem('M',JSON.stringify(M))}
+function addTeam(){let n=document.getElementById('team').value.trim();if(!n)return;if(T.includes(n))return alert('Exist');T.push(n);save();render()}
+function addMatch(){let a=document.getElementById('a').value,b=document.getElementById('b').value;if(a==b||!a)return alert('Pick 2 teams');M.push({a,b,sa:+document.getElementById('sa').value,sb:+document.getElementById('sb').value});save();render()}
+function render(){
+let o=T.map(t=>`<option>${t}</option>`).join('');
+document.getElementById('a').innerHTML=o;document.getElementById('b').innerHTML=o;
+document.getElementById('list').innerHTML=T.join(', ');
+let tab={};T.forEach(t=>tab[t]={t,P:0,W:0,D:0,L:0,GF:0,GA:0,Pts:0});
+M.forEach(m=>{let A=tab[m.a],B=tab[m.b];A.P++;B.P++;A.GF+=m.sa;A.GA+=m.sb;B.GF+=m.sb;B.GA+=m.sa;if(m.sa>m.sb){A.W++;B.L++;A.Pts+=3}else if(m.sa<m.sb){B.W++;A.L++;B.Pts+=3}else{A.D++;B.D++;A.Pts++;B.Pts++}});
+let s=Object.values(tab).sort((x,y)=>y.Pts-x.Pts||((y.GF-y.GA)-(x.GF-x.GA)));
+document.getElementById('body').innerHTML=s.map((t,i)=>`<tr><td>${i+1}</td><td>${t.t}</td><td>${t.P}</td><td>${t.W}</td><td>${t.D}</td><td>${t.L}</td><td>${t.GF}</td><td>${t.GA}</td><td>${t.GF-t.GA}</td><td><b>${t.Pts}</b></td></tr>`).join('');
+document.getElementById('res').innerHTML=M.map(m=>`${m.a} ${m.sa}-${m.sb} ${m.b}`).join('<br>');
+}
+render();
+</script>
+</body>
+</html>
