@@ -12,6 +12,7 @@ input,button{padding:10px;margin:5px 0;width:100%;box-sizing:border-box;border-r
 button{background:#facc15;font-weight:bold;cursor:pointer}
 button.red{background:#ef4444;color:#fff}
 button.green{background:#22c55e;width:auto}
+button.blue{background:#38bdf8;width:auto}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{border:1px solid #334155;padding:7px;text-align:center}
 th{background:#334155}
@@ -36,6 +37,11 @@ th{background:#334155}
 <div class="box hidden" id="adminBox">
 <p style="text-align:center;color:#4ade80">You are logged in as Admin</p>
 <button class="red" onclick="logout()">Logout</button>
+<hr style="border-color:#334155">
+<p style="text-align:center"><b>Fixtures Control</b></p>
+<button class="green" onclick="makeFixtures()">1. Tengeneza Fixtures</button>
+<button class="blue" onclick="clearFixtures()">2. Futa Fixtures</button>
+<p class="small">Sajili timu zote kwanza, kisha bonyeza Tengeneza Fixtures</p>
 </div>
 
 <div class="box hidden" id="addTeamBox">
@@ -52,8 +58,8 @@ th{background:#334155}
 </div>
 
 <div class="box">
-<h3>Fixtures - Automatic</h3>
-<div id="fixturesList">Add at least 2 teams.</div>
+<h3>Fixtures</h3>
+<div id="fixturesList">Loading...</div>
 </div>
 
 <div class="box">
@@ -85,10 +91,12 @@ const db = getDatabase(app);
 let isAdmin = sessionStorage.getItem('gss_admin')==='yes';
 let teams = [];
 let results = {};
+let fixturesGenerated = false;
+let fixturesListSaved = [];
 
 function save(){
-  set(ref(db, 'gss'), { teams: teams, results: results })
-  .then(()=> console.log('Saved to Firebase'))
+  set(ref(db, 'gss'), { teams: teams, results: results, fixturesGenerated: fixturesGenerated, fixturesList: fixturesListSaved })
+  .then(()=> console.log('Saved'))
   .catch(e=> alert('Error: '+e.message));
 }
 
@@ -100,6 +108,7 @@ window.logout = function(){ isAdmin=false; sessionStorage.removeItem('gss_admin'
 
 window.addTeam = function(){
   if(!isAdmin) return alert('Only admin!');
+  if(fixturesGenerated) return alert('Fixtures tayari zimetengenezwa! Futa kwanza ukitaka kuongeza timu.');
   let name=document.getElementById('teamName').value.trim();
   if(!name) return alert('Type team name');
   if(teams.find(t=>t.name.toLowerCase()===name.toLowerCase())) return alert('Team already exists');
@@ -110,12 +119,36 @@ window.addTeam = function(){
     r.readAsDataURL(file);
   } else { teams.push({name:name,logo:''}); save(); document.getElementById('teamName').value=''; }
 }
-window.deleteTeam = function(i){ if(!isAdmin) return; if(confirm('Delete this team?')){ teams.splice(i,1); save(); } }
+window.deleteTeam = function(i){
+  if(!isAdmin) return;
+  if(fixturesGenerated) return alert('Futa fixtures kwanza kabla ya kufuta timu!');
+  if(confirm('Delete this team?')){ teams.splice(i,1); save(); }
+}
+
+window.makeFixtures = function(){
+  if(!isAdmin) return alert('Only admin!');
+  if(teams.length < 2) return alert('Sajili timu angalau 2 kwanza!');
+  if(fixturesGenerated) return alert('Fixtures tayari zipo!');
+  fixturesListSaved = generateFixtures();
+  fixturesGenerated = true;
+  results = {};
+  save();
+  alert('Fixtures zimetengenezwa! Day 1 timu zote zina mechi.');
+}
+window.clearFixtures = function(){
+  if(!isAdmin) return;
+  if(!confirm('Futa fixtures zote na matokeo?')) return;
+  fixturesGenerated = false;
+  fixturesListSaved = [];
+  results = {};
+  save();
+  alert('Fixtures zimefutwa. Sasa unaweza kusajili timu tena.');
+}
+
 function getLogo(name){ let t=teams.find(x=>x.name===name); return t && t.logo ? t.logo : ''; }
 
 function generateFixtures(){
   let names=teams.map(t=>t.name);
-  if(names.length<2) return [];
   let a=[...names];
   if(a.length%2===1) a.push('BYE');
   let n=a.length, rot=a.slice(1), all=[];
@@ -143,19 +176,21 @@ window.saveMatch = function(idx,home,away){
 function renderTable(){
   let stats={};
   teams.forEach(t=>stats[t.name]={name:t.name,P:0,W:0,D:0,L:0,GF:0,GA:0,Pts:0});
-  generateFixtures().forEach(f=>{
-    let res=results[f.home+'|'+f.away];
-    if(res && res.hg!=='' && res.ag!==''){
-      let hg=parseInt(res.hg), ag=parseInt(res.ag);
-      if(isNaN(hg)||isNaN(ag)) return;
-      stats[f.home].P++; stats[f.away].P++;
-      stats[f.home].GF+=hg; stats[f.home].GA+=ag;
-      stats[f.away].GF+=ag; stats[f.away].GA+=hg;
-      if(hg>ag){ stats[f.home].W++; stats[f.away].L++; stats[f.home].Pts+=3; }
-      else if(hg<ag){ stats[f.away].W++; stats[f.home].L++; stats[f.away].Pts+=3; }
-      else { stats[f.home].D++; stats[f.away].D++; stats[f.home].Pts++; stats[f.away].Pts++; }
-    }
-  });
+  if(fixturesGenerated){
+    fixturesListSaved.forEach(f=>{
+      let res=results[f.home+'|'+f.away];
+      if(res && res.hg!=='' && res.ag!==''){
+        let hg=parseInt(res.hg), ag=parseInt(res.ag);
+        if(isNaN(hg)||isNaN(ag)) return;
+        stats[f.home].P++; stats[f.away].P++;
+        stats[f.home].GF+=hg; stats[f.home].GA+=ag;
+        stats[f.away].GF+=ag; stats[f.away].GA+=hg;
+        if(hg>ag){ stats[f.home].W++; stats[f.away].L++; stats[f.home].Pts+=3; }
+        else if(hg<ag){ stats[f.away].W++; stats[f.home].L++; stats[f.away].Pts+=3; }
+        else { stats[f.home].D++; stats[f.away].D++; stats[f.home].Pts++; stats[f.away].Pts++; }
+      }
+    });
+  }
   let list=Object.values(stats).map(s=>({...s,GD:s.GF-s.GA})).sort((a,b)=>b.Pts-a.Pts||b.GD-a.GD||b.GF-a.GF);
   let html='';
   list.forEach((s,i)=>{
@@ -178,36 +213,39 @@ function render(){
   });
   document.getElementById('teamsList').innerHTML=th;
 
-  let fixtures=generateFixtures();
-  let fh=fixtures.length===0?'Add at least 2 teams, fixtures will come automatically.':'';
-  let lastRound=0;
-  fixtures.forEach((f,idx)=>{
-    if(f.round!==lastRound){ fh+=`<h4>Matchday ${f.round}</h4>`; lastRound=f.round; }
-    let res=results[f.home+'|'+f.away]||{hg:'',ag:''};
-    let hl=getLogo(f.home), al=getLogo(f.away);
-    fh+=`<div class="fixture" style="text-align:center">
-      <div>${hl?`<img class="logo" src="${hl}">`:''} <b>${f.home}</b> vs <b>${f.away}</b> ${al?`<img class="logo" src="${al}">`:''}</div>
-      <div style="margin-top:8px">
-        <input type="number" id="hg${idx}" value="${res.hg}" placeholder="0" ${isAdmin?'':'disabled'}>
-        -
-        <input type="number" id="ag${idx}" value="${res.ag}" placeholder="0" ${isAdmin?'':'disabled'}>
-        ${isAdmin?`<button class="green" onclick="saveMatch(${idx},'${f.home}','${f.away}')">Save</button>`:''}
-      </div>
-    </div>`;
-  });
+  let fh='';
+  if(!fixturesGenerated){
+    fh = isAdmin ? 'Bado hujatengeneza fixtures. Sajili timu zote, kisha bonyeza Tengeneza Fixtures hapo juu.' : 'Fixtures bado hazijatengenezwa. Subiri admin atengeneze.';
+  } else {
+    let lastRound=0;
+    fixturesListSaved.forEach((f,idx)=>{
+      if(f.round!==lastRound){ fh+=`<h4>Day ${f.round}</h4>`; lastRound=f.round; }
+      let res=results[f.home+'|'+f.away]||{hg:'',ag:''};
+      let hl=getLogo(f.home), al=getLogo(f.away);
+      fh+=`<div class="fixture" style="text-align:center">
+        <div>${hl?`<img class="logo" src="${hl}">`:''} <b>${f.home}</b> vs <b>${f.away}</b> ${al?`<img class="logo" src="${al}">`:''}</div>
+        <div style="margin-top:8px">
+          <input type="number" id="hg${idx}" value="${res.hg}" placeholder="0" ${isAdmin?'':'disabled'}>
+          -
+          <input type="number" id="ag${idx}" value="${res.ag}" placeholder="0" ${isAdmin?'':'disabled'}>
+          ${isAdmin?`<button class="green" onclick="saveMatch(${idx},'${f.home}','${f.away}')">Save</button>`:''}
+        </div>
+      </div>`;
+    });
+  }
   document.getElementById('fixturesList').innerHTML=fh;
   renderTable();
 }
 
-// Listen to Firebase - hii ndio muhimu
 onValue(ref(db, 'gss'), (snapshot)=>{
   const data = snapshot.val();
   if(data){
     teams = data.teams || [];
     results = data.results || {};
+    fixturesGenerated = data.fixturesGenerated || false;
+    fixturesListSaved = data.fixturesList || [];
   } else {
-    teams = [];
-    results = {};
+    teams = []; results = {}; fixturesGenerated = false; fixturesListSaved = [];
   }
   render();
 }, (error)=>{
