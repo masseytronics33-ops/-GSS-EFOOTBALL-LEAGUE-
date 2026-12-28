@@ -48,7 +48,7 @@ th{background:#334155}
 
 <div class="box">
 <h3>Teams</h3>
-<div id="teamsList">No teams yet.</div>
+<div id="teamsList">Loading...</div>
 </div>
 
 <div class="box">
@@ -64,19 +64,41 @@ th{background:#334155}
 </table>
 </div>
 
-<script>
-let isAdmin = sessionStorage.getItem('gss_admin')==='yes';
-let teams = JSON.parse(localStorage.getItem('gss_teams2')||'[]');
-let results = JSON.parse(localStorage.getItem('gss_results2')||'{}');
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-function save(){ localStorage.setItem('gss_teams2',JSON.stringify(teams)); localStorage.setItem('gss_results2',JSON.stringify(results)); }
-function login(){
+const firebaseConfig = {
+  apiKey: "AIzaSyDF2CmeNGZ9MN8CL8LmkV31G7okItsHg4o",
+  authDomain: "gss-league.firebaseapp.com",
+  databaseURL: "https://gss-league-default-rtdb.firebaseio.com",
+  projectId: "gss-league",
+  storageBucket: "gss-league.firebasestorage.app",
+  messagingSenderId: "795568449490",
+  appId: "1:795568449490:web:1f5d44b1a6b6aa8a1a8a0b",
+  measurementId: "G-LZCKSX0PTD"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+let isAdmin = sessionStorage.getItem('gss_admin')==='yes';
+let teams = [];
+let results = {};
+
+function save(){
+  set(ref(db, 'gss'), { teams: teams, results: results })
+  .then(()=> console.log('Saved to Firebase'))
+  .catch(e=> alert('Error: '+e.message));
+}
+
+window.login = function(){
   if(document.getElementById('pass').value==='Gss2026'){ isAdmin=true; sessionStorage.setItem('gss_admin','yes'); render(); }
   else document.getElementById('loginMsg').innerText='Wrong password!';
 }
-function logout(){ isAdmin=false; sessionStorage.removeItem('gss_admin'); render(); }
+window.logout = function(){ isAdmin=false; sessionStorage.removeItem('gss_admin'); render(); }
 
-function addTeam(){
+window.addTeam = function(){
   if(!isAdmin) return alert('Only admin!');
   let name=document.getElementById('teamName').value.trim();
   if(!name) return alert('Type team name');
@@ -84,11 +106,11 @@ function addTeam(){
   let file=document.getElementById('teamLogo').files[0];
   if(file){
     let r=new FileReader();
-    r.onload=function(e){ teams.push({name:name,logo:e.target.result}); save(); document.getElementById('teamName').value=''; document.getElementById('teamLogo').value=''; render(); };
+    r.onload=function(e){ teams.push({name:name,logo:e.target.result}); save(); document.getElementById('teamName').value=''; document.getElementById('teamLogo').value=''; };
     r.readAsDataURL(file);
-  } else { teams.push({name:name,logo:''}); save(); document.getElementById('teamName').value=''; render(); }
+  } else { teams.push({name:name,logo:''}); save(); document.getElementById('teamName').value=''; }
 }
-function deleteTeam(i){ if(!isAdmin) return; if(confirm('Delete this team?')){ teams.splice(i,1); save(); render(); } }
+window.deleteTeam = function(i){ if(!isAdmin) return; if(confirm('Delete this team?')){ teams.splice(i,1); save(); } }
 function getLogo(name){ let t=teams.find(x=>x.name===name); return t && t.logo ? t.logo : ''; }
 
 function generateFixtures(){
@@ -110,11 +132,11 @@ function generateFixtures(){
   return all;
 }
 
-function saveMatch(idx,home,away){
+window.saveMatch = function(idx,home,away){
   let hg=document.getElementById('hg'+idx).value;
   let ag=document.getElementById('ag'+idx).value;
   results[home+'|'+away]={hg:hg,ag:ag};
-  save(); render();
+  save();
   alert('Saved! Table updated.');
 }
 
@@ -176,7 +198,21 @@ function render(){
   document.getElementById('fixturesList').innerHTML=fh;
   renderTable();
 }
-render();
+
+// Listen to Firebase - hii ndio muhimu
+onValue(ref(db, 'gss'), (snapshot)=>{
+  const data = snapshot.val();
+  if(data){
+    teams = data.teams || [];
+    results = data.results || {};
+  } else {
+    teams = [];
+    results = {};
+  }
+  render();
+}, (error)=>{
+  document.getElementById('teamsList').innerText = 'Error: '+error.message;
+});
 </script>
 </body>
 </html>
