@@ -1,60 +1,191 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>eFootball League</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GSS EFOOTBALL LEAGUE</title>
 <style>
-body{font-family:Arial;background:#0f172a;color:#fff;padding:15px}
-.box{background:#1e293b;padding:15px;border-radius:12px;margin-bottom:15px}
-input,select,button{padding:10px;border-radius:8px;border:none;margin:4px;font-size:16px}
-button{background:#38bdf8;font-weight:bold}
+body{font-family:Arial,sans-serif;background:#0f172a;color:#fff;margin:0;padding:15px}
+h1{text-align:center;color:#facc15}
+.box{background:#1e293b;padding:15px;border-radius:12px;margin:15px 0}
+input,button{padding:10px;margin:5px 0;width:100%;box-sizing:border-box;border-radius:8px;border:none}
+button{background:#facc15;font-weight:bold;cursor:pointer}
+button.red{background:#ef4444;color:#fff}
+button.green{background:#22c55e}
 table{width:100%;border-collapse:collapse}
-th,td{padding:8px;text-align:center;border-bottom:1px solid #334155}
-th{background:#38bdf8;color:#000}
+th,td{border:1px solid #334155;padding:8px;text-align:center}
+th{background:#334155}
+.logo{width:35px;height:35px;border-radius:50%;object-fit:cover;vertical-align:middle}
+.fixture{background:#020617;padding:10px;border-radius:8px;margin:8px 0;display:flex;justify-content:space-between;align-items:center;gap:5px}
+.fixture input{width:55px;text-align:center}
+.hidden{display:none}
+.small{font-size:13px;color:#cbd5e1;text-align:center}
 </style>
 </head>
 <body>
-<h1>eFootball League</h1>
-<div class="box">
+<h1>GSS EFOOTBALL LEAGUE</h1>
+<p class="small">Only admin can add teams and results</p>
+
+<div class="box" id="loginBox">
+<h3>Admin Login</h3>
+<input type="password" id="pass" placeholder="Enter password">
+<button onclick="login()">Login as Admin</button>
+<p id="loginMsg" style="color:#f87171;text-align:center"></p>
+</div>
+
+<div class="box hidden" id="adminBox">
+<p style="text-align:center;color:#4ade80">You are logged in as Admin</p>
+<button class="red" onclick="logout()">Logout</button>
+</div>
+
+<div class="box hidden" id="addTeamBox">
 <h3>Add Team</h3>
-<input id="team" placeholder="Team name">
-<button onclick="addTeam()">Add</button>
-<div id="list"></div>
+<input id="teamName" placeholder="Team name e.g. GSS Stars">
+<label>Team Logo / Profile Picture</label>
+<input type="file" id="teamLogo" accept="image/*">
+<button onclick="addTeam()">Add Team</button>
 </div>
+
 <div class="box">
-<h3>Add Result</h3>
-<select id="a"></select>
-<input id="sa" type="number" value="0" style="width:50px">
-VS
-<input id="sb" type="number" value="0" style="width:50px">
-<select id="b"></select>
-<button onclick="addMatch()">Add Result</button>
+<h3>Teams</h3>
+<div id="teamsList">No teams yet. Admin add teams.</div>
 </div>
+
+<div class="box">
+<h3>Fixtures - Automatic</h3>
+<div id="fixturesList">Add at least 2 teams, fixtures will come automatically.</div>
+</div>
+
 <div class="box">
 <h3>Table</h3>
 <table>
-<tr><th>Pos</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th>Pts</th></tr>
-<tbody id="body"></tbody>
+<tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th>Pts</th></tr>
+<tbody id="tableBody"></tbody>
 </table>
-<button onclick="if(confirm('Reset?')){localStorage.clear();location.reload()}">Reset</button>
 </div>
-<div class="box"><h3>Results</h3><div id="res"></div></div>
+
 <script>
-let T=JSON.parse(localStorage.getItem('T')||'[]');
-let M=JSON.parse(localStorage.getItem('M')||'[]');
-function save(){localStorage.setItem('T',JSON.stringify(T));localStorage.setItem('M',JSON.stringify(M))}
-function addTeam(){let n=document.getElementById('team').value.trim();if(!n)return;if(T.includes(n))return alert('Exist');T.push(n);save();render()}
-function addMatch(){let a=document.getElementById('a').value,b=document.getElementById('b').value;if(a==b||!a)return alert('Pick 2 teams');M.push({a,b,sa:+document.getElementById('sa').value,sb:+document.getElementById('sb').value});save();render()}
+let isAdmin = sessionStorage.getItem('gss_admin')==='yes';
+let teams = JSON.parse(localStorage.getItem('gss_teams')||'[]');
+let results = JSON.parse(localStorage.getItem('gss_results')||'{}');
+
+function save(){ localStorage.setItem('gss_teams',JSON.stringify(teams)); localStorage.setItem('gss_results',JSON.stringify(results)); }
+function login(){
+  let p=document.getElementById('pass').value;
+  if(p==='Gss2026'){ isAdmin=true; sessionStorage.setItem('gss_admin','yes'); document.getElementById('loginMsg').innerText=''; render(); }
+  else document.getElementById('loginMsg').innerText='Wrong password!';
+}
+function logout(){ isAdmin=false; sessionStorage.removeItem('gss_admin'); render(); }
+
+function addTeam(){
+  if(!isAdmin) return alert('Only admin!');
+  let name=document.getElementById('teamName').value.trim();
+  if(!name) return alert('Type team name');
+  if(teams.find(t=>t.name.toLowerCase()===name.toLowerCase())) return alert('Team already exists');
+  let file=document.getElementById('teamLogo').files[0];
+  if(file){
+    let r=new FileReader();
+    r.onload=function(e){ teams.push({name:name,logo:e.target.result}); save(); document.getElementById('teamName').value=''; document.getElementById('teamLogo').value=''; render(); };
+    r.readAsDataURL(file);
+  } else {
+    teams.push({name:name,logo:''}); save(); document.getElementById('teamName').value=''; render();
+  }
+}
+function deleteTeam(i){
+  if(!isAdmin) return;
+  if(confirm('Delete this team?')){ teams.splice(i,1); save(); render(); }
+}
+function getLogo(name){ let t=teams.find(x=>x.name===name); return t && t.logo ? t.logo : ''; }
+
+function generateFixtures(){
+  let names=teams.map(t=>t.name);
+  if(names.length<2) return [];
+  let arrNames=[...names];
+  if(arrNames.length%2===1) arrNames.push('BYE');
+  let n=arrNames.length;
+  let rot=arrNames.slice(1);
+  let all=[];
+  for(let r=0;r<n-1;r++){
+    let left=[arrNames[0],...rot.slice(0,n/2-1)];
+    let right=rot.slice(n/2-1).reverse();
+    for(let i=0;i<n/2;i++){
+      let home = r%2===0 ? left[i] : right[i];
+      let away = r%2===0 ? right[i] : left[i];
+      if(home!=='BYE' && away!=='BYE') all.push({round:r+1,home:home,away:away});
+    }
+    rot=[rot[rot.length-1],...rot.slice(0,-1)];
+  }
+  return all;
+}
+
+function saveScore(key, hg, ag){
+  if(!isAdmin) return;
+  results[key]={hg:hg,ag:ag};
+  save(); renderTable();
+}
+
+function renderTable(){
+  let stats={};
+  teams.forEach(t=>stats[t.name]={name:t.name,P:0,W:0,D:0,L:0,GF:0,GA:0,GD:0,Pts:0});
+  let fixtures=generateFixtures();
+  fixtures.forEach(f=>{
+    let key=f.home+'|'+f.away;
+    let res=results[key];
+    if(res && res.hg!=='' && res.ag!==''){
+      let hg=parseInt(res.hg), ag=parseInt(res.ag);
+      if(isNaN(hg)||isNaN(ag)) return;
+      stats[f.home].P++; stats[f.away].P++;
+      stats[f.home].GF+=hg; stats[f.home].GA+=ag;
+      stats[f.away].GF+=ag; stats[f.away].GA+=hg;
+      if(hg>ag){ stats[f.home].W++; stats[f.away].L++; stats[f.home].Pts+=3; }
+      else if(hg<ag){ stats[f.away].W++; stats[f.home].L++; stats[f.away].Pts+=3; }
+      else { stats[f.home].D++; stats[f.away].D++; stats[f.home].Pts++; stats[f.away].Pts++; }
+    }
+  });
+  let list=Object.values(stats).map(s=>({...s,GD:s.GF-s.GA})).sort((a,b)=>b.Pts-a.Pts||b.GD-a.GD||b.GF-a.GF);
+  let html='';
+  list.forEach((s,i)=>{
+    let logo=getLogo(s.name);
+    html+=`<tr><td>${i+1}</td><td>${logo?`<img class="logo" src="${logo}">`:''} ${s.name}</td><td>${s.P}</td><td>${s.W}</td><td>${s.D}</td><td>${s.L}</td><td>${s.GF}</td><td>${s.GA}</td><td>${s.GD}</td><td><b>${s.Pts}</b></td></tr>`;
+  });
+  document.getElementById('tableBody').innerHTML=html||'<tr><td colspan="10">No teams</td></tr>';
+}
+
 function render(){
-let o=T.map(t=>`<option>${t}</option>`).join('');
-document.getElementById('a').innerHTML=o;document.getElementById('b').innerHTML=o;
-document.getElementById('list').innerHTML=T.join(', ');
-let tab={};T.forEach(t=>tab[t]={t,P:0,W:0,D:0,L:0,GF:0,GA:0,Pts:0});
-M.forEach(m=>{let A=tab[m.a],B=tab[m.b];A.P++;B.P++;A.GF+=m.sa;A.GA+=m.sb;B.GF+=m.sb;B.GA+=m.sa;if(m.sa>m.sb){A.W++;B.L++;A.Pts+=3}else if(m.sa<m.sb){B.W++;A.L++;B.Pts+=3}else{A.D++;B.D++;A.Pts++;B.Pts++}});
-let s=Object.values(tab).sort((x,y)=>y.Pts-x.Pts||((y.GF-y.GA)-(x.GF-x.GA)));
-document.getElementById('body').innerHTML=s.map((t,i)=>`<tr><td>${i+1}</td><td>${t.t}</td><td>${t.P}</td><td>${t.W}</td><td>${t.D}</td><td>${t.L}</td><td>${t.GF}</td><td>${t.GA}</td><td>${t.GF-t.GA}</td><td><b>${t.Pts}</b></td></tr>`).join('');
-document.getElementById('res').innerHTML=M.map(m=>`${m.a} ${m.sa}-${m.sb} ${m.b}`).join('<br>');
+  document.getElementById('loginBox').classList.toggle('hidden',isAdmin);
+  document.getElementById('adminBox').classList.toggle('hidden',!isAdmin);
+  document.getElementById('addTeamBox').classList.toggle('hidden',!isAdmin);
+
+  let th='';
+  if(teams.length===0) th='No teams yet.';
+  teams.forEach((t,i)=>{
+    th+=`<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #334155">
+    <span>${t.logo?`<img class="logo" src="${t.logo}">`:''} <b>${t.name}</b></span>
+    ${isAdmin?`<button class="red" style="width:auto;padding:6px 10px" onclick="deleteTeam(${i})">Delete</button>`:''}
+    </div>`;
+  });
+  document.getElementById('teamsList').innerHTML=th;
+
+  let fixtures=generateFixtures();
+  let fh='';
+  if(fixtures.length===0) fh='Add at least 2 teams, fixtures will come automatically.';
+  let lastRound=0;
+  fixtures.forEach(f=>{
+    if(f.round!==lastRound){ fh+=`<h4>Matchday ${f.round}</h4>`; lastRound=f.round; }
+    let key=f.home+'|'+f.away;
+    let res=results[key]||{hg:'',ag:''};
+    let hl=getLogo(f.home), al=getLogo(f.away);
+    fh+=`<div class="fixture">
+      <span>${hl?`<img class="logo" src="${hl}">`:''} ${f.home}</span>
+      <span>
+        <input type="number" ${isAdmin?'':'disabled'} value="${res.hg}" onchange="saveScore('${key}',this.value,document.getElementById('ag_${key.replace(/[^a-zA-Z0-9]/g,'_')}').value)"> -
+        <input type="number" id="ag_${key.replace(/[^a-zA-Z0-9]/g,'_')}" ${isAdmin?'':'disabled'} value="${res.ag}" onchange="saveScore('${key}',document.getElementById('ag_${key.replace(/[^a-zA-Z0-9]/g,'_')}').value===undefined?'':document.querySelectorAll('.fixture input')[0].value,this.value)">
+      </span>
+      <span>${f.away} ${al?`<img class="logo" src="${al}">`:''}</span>
+    </div>`;
+  });
+  document.getElementById('fixturesList').innerHTML=fh;
+  renderTable();
 }
 render();
 </script>
